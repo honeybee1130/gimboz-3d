@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIMBOZ SHEET + PROMPT</title>
+<meta name="description" content="Make a production character sheet for your Gimbo. Take the reference, copy the prompts, paste them into any image model.">
+<link rel="icon" href="assets/Logomark_Color.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://ape.church" target="_blank" rel="noopener"><img src="assets/Logo_HorizontalText_White.png" alt="Ape Church"></a>
+  <nav class="nav">
+    <a href="./">3D PULL</a>
+    <a href="sheet" class="on">SHEET + PROMPT</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>SHEET<br><span class="g">+ PROMPT</span></h1>
+    <p class="sub">A production character sheet for your Gimbo, the way a studio would brief an animator. Take the reference, copy the prompts, paste them into any image model. Every trait on the sheet comes straight from the token metadata.</p>
+    <form id="form" class="pull" autocomplete="off" novalidate>
+      <label class="field">
+        <span class="hash">#</span>
+        <input id="tokenId" type="number" inputmode="numeric" min="1" max="4443" placeholder="1 to 4443" required>
+      </label>
+      <button type="submit" class="btn primary" id="pullBtn">GET MY PROMPTS</button>
+      <button type="button" class="btn ghost" id="randomBtn">RANDOM</button>
+    </form>
+    <p id="status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="example">
+    <div class="ex-head">
+      <div>
+        <h3>WHAT YOU ARE MAKING</h3>
+        <p class="hint">Example sheet built for <a href="./?id=2649">#2649</a> with exactly the prompts below. Turnaround, detail closeups, eight-expression emote canon, trait breakdown, palette sampled from the token art, production notes.</p>
+      </div>
+      <a class="btn" href="assets/sheet_2649.jpg" target="_blank" rel="noopener">OPEN FULL SIZE</a>
+    </div>
+    <a href="assets/sheet_2649.jpg" target="_blank" rel="noopener" class="ex-img"><img src="assets/sheet_2649_half.jpg" alt="Gimboz #2649 character sheet"></a>
+  </section>
+
+  <section id="result" class="kit" hidden>
+    <div class="kit-side">
+      <div class="head">
+        <img id="pfp" class="pfp" alt="">
+        <div>
+          <h2 id="name">GIMBOZ #—</h2>
+          <div id="traits" class="traits"></div>
+        </div>
+      </div>
+      <div class="refbox">
+        <div class="lbl">01 · THE REFERENCE</div>
+        <p class="hint">This is the only thing that tells the model who your Gimbo is. Save it and attach it to every generation. Never describe the character in words.</p>
+        <div class="row">
+          <a class="btn primary wide" id="dlPfp" download target="_blank" rel="noopener">SAVE REFERENCE PNG</a>
+          <button type="button" class="btn" id="copyPfp">COPY IMAGE URL</button>
+        </div>
+        <code class="mono url" id="pfpUrl"></code>
+      </div>
+      <div class="refbox">
+        <div class="lbl">02 · WHERE TO PASTE</div>
+        <p class="hint">Any image model that takes a reference image. Works on GPT Image (ChatGPT), Higgsfield, Seedream, Nano Banana, Midjourney with image refs. Set the aspect ratio the prompt asks for. Generate at the highest quality the tool offers.</p>
+        <p class="hint" id="clothedNote" hidden></p>
+      </div>
+    </div>
+
+    <div class="kit-main">
+      <div class="lbl">03 · THE PROMPTS <span class="dim">attach the reference, paste one, generate</span></div>
+      <div id="prompts" class="prompts"></div>
+
+      <div class="lbl" style="margin-top:26px">04 · ANYTHING ELSE <span class="dim">poses, emotes, scenes</span></div>
+      <div class="prompt">
+        <div class="p-head"><b>TEMPLATE</b><span class="mono">any aspect</span><button type="button" class="btn tiny copy" data-key="template">COPY</button></div>
+        <pre id="tpl" class="p-body"></pre>
+        <p class="hint">Swap the two placeholders. Framing is the fix for drift: full body, feet visible, low angle. If it drifts, do not add anatomy words. Attach your finished sheet as a second reference instead.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="howto">
+    <h3>THE RULES THAT KEEP IT ON MODEL</h3>
+    <div class="steps">
+      <div class="step"><span class="n">RULE 1</span><h4>IDENTITY LIVES IN THE REFERENCE</h4><p>Action lives in the prompt. Attach the pfp, then write only pose, expression, framing. Describing the anatomy in words overrides the reference and the model invents a new creature.</p></div>
+      <div class="step"><span class="n">RULE 2</span><h4>METADATA IS THE TRUTH</h4><p>If a trait is not in the token JSON, your Gimbo does not have it. No clothes, hats or props the metadata does not name. The prompts above adapt to whether your token is clothed.</p></div>
+      <div class="step"><span class="n">RULE 3</span><h4>KNOW THE DRIFT</h4><p>Narrow head, small forward-set eyes, long jaw, rows of teeth: that is a lizard, not a Gimbo. Eyes sit high and wide on a domed head, mouth is one wide line, four blunt digits, egg body, no neck.</p></div>
+    </div>
+    <details class="raw" style="margin-top:18px">
+      <summary>ASSEMBLE THE SHEET YOURSELF</summary>
+      <div class="chain" style="padding-top:12px">
+        <p>The layout is a plain HTML template shot with puppeteer. Drop your four generated strips into a folder named after your token and run it; it fetches the metadata and pfp, samples the palette and writes the PNG.</p>
+        <p><a href="template/make_sheet.py" download>make_sheet.py</a> · <a href="template/prompts.json" download>prompts.json</a> · needs Python 3 with Pillow and numpy, Node with puppeteer.</p>
+        <pre class="mono" style="white-space:pre-wrap">python make_sheet.py 2649
+# expects 2649/turn_c.png  2649/detail_c.png  2649/expr_c.png  2649/traits_c.png</pre>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Gimboz · 4444 ancient frogs guarding Ape Church</span>
+  <span class="mono">source: storage.googleapis.com/gimboz-public</span>
+</footer>
+
+<script src="sheet.js"></script>
+</body>
+</html>

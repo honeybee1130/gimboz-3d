@@ -1,0 +1,31 @@
+{
+  "model": "gpt_image_2 (Higgsfield) · quality high · 21:9 for strips, 16:9 for trait closeups · one reference: the token pfp",
+  "template": "This exact character from the reference image, reproduced exactly as it appears there: identical skin colour, identical markings, identical eyes, identical body proportions. Do not redesign it, do not invent new features. <FRAMING>. <POSE / EXPRESSION>. Same 3D rendered toy style and soft studio lighting as the reference. Flat solid medium grey background (#8C8C8C), nothing else in frame, no text, no labels.",
+  "panels": [
+    {
+      "key": "turn",
+      "label": "TURNAROUND",
+      "aspect": "21:9",
+      "prompt": "Character turnaround sheet of this exact character from the reference image, reproduced exactly as it appears there: identical skin colour, identical markings and spots in the identical places, identical eyes, identical body proportions. Do not redesign it, do not invent new features, no clothing, no props. Five full-body views standing in a row on the same ground line, evenly spaced, same scale, the figures fill the full height of the frame: FRONT view, 3/4 FRONT view, SIDE (profile) view, BACK view, 3/4 BACK view. Neutral relaxed standing pose, arms hanging, feet visible. Same 3D rendered toy style and soft studio lighting as the reference. Flat solid medium grey background (#8C8C8C), nothing else in frame, no text, no labels."
+    },
+    {
+      "key": "detail",
+      "label": "DETAIL CLOSEUPS",
+      "aspect": "21:9",
+      "prompt": "Detail closeup sheet of this exact character from the reference image, reproduced exactly as it appears there: identical skin colour, identical markings, identical eyes. Do not redesign it, do not invent new features. Six closeup panels in one row, evenly spaced: 1) torso and belly front view, 2) extreme macro closeup of the skin texture with its coloured markings, 3) one hand palm view fingers spread, 4) the same hand back view fingers spread, 5) one foot seen from the front showing the toes, 6) the same foot seen from above. Same 3D rendered toy style and soft studio lighting as the reference. Flat solid medium grey background (#8C8C8C), nothing else in frame, no text, no labels."
+    },
+    {
+      "key": "expr",
+      "label": "HEAD EXPRESSIONS",
+      "aspect": "21:9",
+      "prompt": "Head expression sheet of this exact character from the reference image, reproduced exactly as it appears there: identical skin colour, identical markings, identical eyes, identical head shape. Do not redesign it, do not invent new features. Eight large head-and-shoulders busts in one row, evenly spaced, same scale, the heads fill the full height of the frame from top to bottom, all facing the camera, each with a different clear expression in this order: DUMBFOUNDED (blank stare, mouth slightly open), SMUG SMIRK, JOVIAL WIDE GRIN, SAD, SURPRISED OH (round open mouth), ANGRY, TONGUE OUT, HUGE GRIN with eyes squeezed shut. Expressions stay large, readable and exaggerated. Same 3D rendered toy style and soft studio lighting as the reference. Flat solid medium grey background (#8C8C8C), nothing else in frame, no text, no labels."
+    },
+    {
+      "key": "traits",
+      "label": "TRAIT CLOSEUPS",
+      "aspect": "16:9",
+      "prompt": "Trait closeup sheet of this exact character from the reference image, reproduced exactly as it appears there. Do not redesign it, do not invent new features. Three closeup panels in one row, evenly spaced: 1) extreme macro closeup of one eye showing the iris colour and pupil, 2) closeup of the top of the head and face showing the markings there, 3) closeup of the lower legs and feet showing the spotted markings. Same 3D rendered toy style and soft studio lighting as the reference. Flat solid medium grey background (#8C8C8C), nothing else in frame, no text, no labels."
+    }
+  ],
+  "clothed_note": "If the metadata lists Clothes, Hat or Accessory, drop the words 'no clothing, no props' from the turnaround prompt and add 'identical outfit and accessories' to the identity line. Never name the outfit in words."
+}

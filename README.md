@@ -61,3 +61,9 @@ Plan is to batch these for all tokens and host rigged GLB + VRM alongside the st
 ## Local dev
 
 Any static server, e.g. `python -m http.server 8129` in this folder. Deploy is `vercel --prod --yes` or just upload the folder anywhere static.
+
+## SHEET + PROMPT page (`/sheet`)
+
+`sheet.html` + `sheet.js` + `template/`. Second page in the nav. Holder enters a token id (deep link `sheet?id=<token>`), the page pulls the same token JSON, shows the pfp as "the reference" with save / copy-URL buttons, and renders four copy-paste prompts (turnaround, detail closeups, 8 head expressions, trait closeups) plus a generic pose template. Prompts come from `template/prompts.json`; if the token has Clothes / Hat / Accessory / Footwear traits the turnaround prompt swaps "no clothing, no props" for an outfit lock automatically. Example sheet for #2649 lives in `assets/sheet_2649.jpg` (+ `_half.jpg` for the inline preview).
+
+`template/make_sheet.py` is the layout script that produced the example: drop `turn_c.png`, `detail_c.png`, `expr_c.png`, `traits_c.png` into `<id>/`, run `python make_sheet.py <id>`, it fetches metadata + pfp, samples the palette (backdrop masked out), writes `sheet_<id>.html` and shoots `GIMBOZ_<id>_sheet.png` with puppeteer. Embedding: same as the main page, plain static files, no build.
