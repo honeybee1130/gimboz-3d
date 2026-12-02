@@ -3,3 +3,5 @@
 Thumbs.db
 *.vrm
 *.glb
+!assets/cathedral_plinth.glb
+!assets/gimbo-idle.glb

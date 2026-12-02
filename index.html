@@ -1,109 +1,134 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GIMBOZ 3D PULL</title>
-<meta name="description" content="Enter your Gimboz token ID, get the 3D model. GLB, MML tag, PFP and raw metadata straight from the on-chain source.">
-<link rel="icon" href="assets/Logomark_Color.png">
-<link rel="stylesheet" href="styles.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>GIMBOZ 3D Vault &amp; VRM Studio</title>
+<meta name="description" content="Inspect any Gimboz (1 to 4443) in real-time 3D on the Ape Church sanctuary plinth. Export rigged GLB, in-browser VRM, MML tags, PFP, and on-chain metadata." />
+<link rel="icon" href="assets/Logomark_Color.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="sanctuary.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
+
 <header class="top">
-  <a class="brand" href="https://ape.church" target="_blank" rel="noopener"><img src="assets/Logo_HorizontalText_White.png" alt="Ape Church"></a>
-  <nav class="nav"><a href="./" class="on">3D PULL</a><a href="sheet">SHEET + PROMPT</a></nav>
+  <a class="brand" href="https://ape.church" target="_blank" rel="noopener" aria-label="Ape Church">
+    <img src="assets/Logo_HorizontalText_White.png" alt="Ape Church" />
+  </a>
+  <nav class="nav" aria-label="Primary">
+    <a href="./" class="on">3D VAULT</a>
+    <a href="sheet">SHEET + PROMPT</a>
+  </nav>
 </header>
 
-<main>
-  <section class="hero">
-    <h1>GET YOUR<br><span class="g">GIMBO IN 3D</span></h1>
-    <p class="sub">Type a token ID. We pull the GLB, the MML tag and the PFP straight from the same bucket the contract points to. No wallet, no login, no key.</p>
-    <form id="form" class="pull" autocomplete="off" novalidate>
-      <label class="field">
-        <span class="hash">#</span>
-        <input id="tokenId" type="number" inputmode="numeric" min="1" max="4443" placeholder="1 to 4443" required>
-      </label>
-      <button type="submit" class="btn primary" id="pullBtn">PULL</button>
-      <button type="button" class="btn ghost" id="randomBtn" title="Random gimbo">RANDOM</button>
-    </form>
-    <p id="status" class="status" aria-live="polite"></p>
-    <div id="recent" class="recent" hidden></div>
-  </section>
+<main class="vault">
+  <!-- Full-height 3D Cathedral Turntable -->
+  <section class="stage-pane" aria-label="3D Model Stage">
+    <div class="pbar" aria-hidden="true"><div id="pbarFill" class="pbar-fill"></div></div>
+    <canvas id="stageCanvas" class="stage-canvas" aria-label="Gimboz 3D Sanctuary Viewer"></canvas>
+    <div class="stage-vignette" aria-hidden="true"></div>
 
-  <section id="result" class="result" hidden>
-    <div class="viewer-wrap">
-      <model-viewer id="viewer"
-        camera-controls auto-rotate auto-rotate-delay="800" rotation-per-second="18deg"
-        shadow-intensity="1" exposure="1.05" environment-image="neutral"
-        camera-orbit="0deg 82deg 2.4m" min-camera-orbit="auto auto 1.2m" max-camera-orbit="auto auto 5m"
-        interaction-prompt="none" alt="Gimboz 3D model">
-        <div slot="progress-bar" class="pbar"><div id="pbarFill" class="pbar-fill"></div></div>
-      </model-viewer>
-      <div class="viewer-hud">
-        <span id="glbSize" class="mono"></span>
-        <button type="button" class="btn tiny" id="resetCam">RESET VIEW</button>
+    <div class="stage-top-hud">
+      <div class="stage-chip">
+        <span class="chip-dot" id="liveDot"></span>
+        <span id="stageLabel">SANCTUARY PLINTH</span>
       </div>
+      <span id="glbSize" class="stage-mono">LOADING...</span>
     </div>
 
-    <div class="panel">
-      <div class="head">
-        <img id="pfp" class="pfp" alt="">
-        <div>
-          <h2 id="name">GIMBOZ #—</h2>
+    <div class="stage-controls" role="toolbar" aria-label="3D Stage Controls">
+      <button type="button" class="ctrl-btn is-active" id="poseToggle" title="Switch between breathing idle and rigging T-pose">IDLE</button>
+      <button type="button" class="ctrl-btn" id="rescanBtn" title="Replay wireframe topology scan">RESCAN</button>
+      <button type="button" class="ctrl-btn is-active" id="lightToggle" title="Toggle Sanctuary and Neutral Studio lighting">SANCTUARY</button>
+      <button type="button" class="ctrl-btn is-active" id="rotateToggle" title="Toggle turntable auto-rotation">ORBIT</button>
+      <button type="button" class="ctrl-btn" id="resetCam" title="Reset camera angle">RESET</button>
+    </div>
+  </section>
+
+  <!-- Right Reliquary Inspector Rail -->
+  <aside class="inspector">
+    <div class="lookup-block">
+      <span class="kicker">THE RECORD &middot; APECHAIN</span>
+      <h1 class="vault-title">GIMBOZ <span class="g">3D VAULT</span></h1>
+      <form id="form" class="pull" autocomplete="off" novalidate>
+        <label class="field" aria-label="Token ID">
+          <span class="hash">#</span>
+          <input id="tokenId" type="number" inputmode="numeric" min="1" max="4443" placeholder="1 - 4443" required />
+        </label>
+        <button type="submit" class="btn-pull" id="pullBtn">PULL</button>
+        <button type="button" class="btn-rand" id="randomBtn" title="Pull random Gimbo">RANDOM</button>
+      </form>
+      <div class="status-row">
+        <p id="status" class="status" aria-live="polite">Initializing sanctuary...</p>
+      </div>
+      <div id="recent" class="recent" hidden></div>
+    </div>
+
+    <div id="result" class="inspector-body" hidden>
+      <div class="identity">
+        <img id="pfp" class="pfp" alt="" />
+        <div class="id-meta">
+          <h2 id="name">GIMBOZ #--</h2>
           <div id="traits" class="traits"></div>
         </div>
       </div>
 
-      <div class="downloads">
-        <div class="row">
-          <button type="button" class="btn primary wide" id="dlGlb">DOWNLOAD GLB <span id="dlGlbNote" class="note"></span></button>
-          <button type="button" class="btn primary wide" id="dlVrm">DOWNLOAD VRM <span id="dlVrmNote" class="note"></span></button>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="dlGlb">
+          <span>DOWNLOAD GLB</span>
+          <span id="dlGlbNote" class="note"></span>
+        </button>
+        <button type="button" class="btn-secondary" id="dlVrm">
+          <span>EXPORT VRM (VTUBER)</span>
+          <span id="dlVrmNote" class="note"></span>
+        </button>
+        <p class="hint">VRM 0.x humanoid rig is built locally in your browser (Warudo / VSeeFace, zero upload). Body tracking works out of the box.</p>
+
+        <div class="util-grid">
+          <a class="btn-util" id="dlPfp" download target="_blank" rel="noopener">PFP PNG</a>
+          <a class="btn-util" id="dlJson" download target="_blank" rel="noopener">JSON</a>
+          <button type="button" class="btn-util" id="copyMml">COPY MML</button>
+          <button type="button" class="btn-util" id="copyUrl">COPY URL</button>
         </div>
-        <p class="hint">VRM is built in your browser from the GLB (VRM 0.x, humanoid bones mapped, no upload). Body tracking works in Warudo / VSeeFace. Face blendshapes need the face rig, coming later.</p>
-        <div class="row">
-          <a class="btn" id="dlPfp" download target="_blank" rel="noopener">PFP PNG</a>
-          <a class="btn" id="dlJson" download target="_blank" rel="noopener">METADATA JSON</a>
-          <button type="button" class="btn" id="copyMml">COPY MML TAG</button>
-          <button type="button" class="btn" id="copyUrl">COPY GLB URL</button>
-        </div>
-        <div class="row links">
-          <a id="lnkOpensea" target="_blank" rel="noopener">OpenSea ↗</a>
-          <a id="lnkApescan" target="_blank" rel="noopener">Apescan ↗</a>
-          <a id="lnkShare" href="#">Share link ↗</a>
+
+        <div class="ext-links">
+          <a id="lnkOpensea" target="_blank" rel="noopener">OpenSea &#8599;</a>
+          <a id="lnkApescan" target="_blank" rel="noopener">Apescan &#8599;</a>
+          <a id="lnkShare" href="#">Share link &#8599;</a>
+          <a href="sheet">Character Sheet &#8599;</a>
         </div>
       </div>
 
       <details class="raw">
-        <summary>WHERE THIS COMES FROM</summary>
+        <summary>ON-CHAIN SOURCE &amp; METADATA</summary>
         <ol class="chain">
-          <li><span class="k">contract</span> <code class="mono">0x81C9ce55E8214Fd0f5181FD3D38f52fD8c33Ec38</code> on ApeChain</li>
-          <li><span class="k">tokenURI(id)</span> <code class="mono" id="cUri"></code></li>
-          <li><span class="k">json.glb</span> <code class="mono" id="cGlb"></code></li>
-          <li><span class="k">json.mml</span> <code class="mono" id="cMml"></code></li>
+          <li><span class="k">contract</span> <code class="mono">0x81C9ce55E8214Fd0f5181FD3D38f52fD8c33Ec38</code></li>
+          <li><span class="k">tokenURI</span> <code class="mono" id="cUri"></code></li>
+          <li><span class="k">glb</span> <code class="mono" id="cGlb"></code></li>
+          <li><span class="k">mml</span> <code class="mono" id="cMml"></code></li>
         </ol>
         <pre id="rawJson" class="mono"></pre>
       </details>
     </div>
-  </section>
 
-  <section class="howto">
-    <h3>WHAT TO DO WITH IT</h3>
-    <div class="steps">
-      <div class="step"><span class="n">01</span><h4>OTHERSIDE / MML</h4><p>Copy the MML tag and paste it into any MML document. It is already a rigged <code>&lt;m-character&gt;</code>.</p></div>
-      <div class="step"><span class="n">02</span><h4>VTUBE WITH IT</h4><p>Hit DOWNLOAD VRM, then load the file in Warudo (Character → Add → your .vrm) or VSeeFace. The conversion happens in your browser, nothing is uploaded.</p></div>
-      <div class="step"><span class="n">03</span><h4>MAKE A CHARACTER SHEET</h4><p>Go to <a href="sheet">SHEET + PROMPT</a>, take your reference and copy the prompts. You get a studio-style turnaround, expressions and detail sheet for your Gimbo.</p></div>
-      <div class="step"><span class="n">04</span><h4>KNOW THE LIMITS</h4><p>The stock model has a full body skeleton but no face blendshapes or eye bones. Body tracking works out of the box. Lipsync and blink need a face rig first.</p></div>
-    </div>
-  </section>
+    <footer class="inspector-foot">
+      <span>4,444 ANCIENT FROGS GUARDING APE CHURCH</span>
+      <span class="mono">storage.googleapis.com/gimboz-public</span>
+    </footer>
+  </aside>
 </main>
 
-<footer class="foot">
-  <span>Gimboz · 4444 ancient frogs guarding Ape Church</span>
-  <span class="mono">source: storage.googleapis.com/gimboz-public</span>
-</footer>
-
 <script src="vrm.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
