@@ -346,6 +346,132 @@ gltfLoader.load(
   (e) => console.error("Plinth load failed:", e)
 );
 
+// ---------- Summoning Ring (Blender: assets/summoning_ring_v3.glb) ----------
+// Brass claw ring + rune band + six crystal shards resting in the claws. During a pull the shards
+// lift and orbit while the GLB downloads (download % = charge), then the rune band rises from the
+// feet to the crown and IS the scan front: wire cage leads above it, solid surface forms below it.
+let ringReady = false;
+let runeRig = null;
+let brassRig = null;
+const shards = [];
+const runeCanvas = document.createElement("canvas");
+runeCanvas.width = 2048;
+runeCanvas.height = 96;
+const rctx = runeCanvas.getContext("2d");
+const runeTex = new THREE.CanvasTexture(runeCanvas);
+runeTex.colorSpace = THREE.SRGBColorSpace;
+runeTex.wrapS = THREE.RepeatWrapping;
+runeTex.anisotropy = 8;
+const runeMat = new THREE.MeshStandardMaterial({
+  map: runeTex,
+  emissive: 0xffffff,
+  emissiveMap: runeTex,
+  emissiveIntensity: 0.25,
+  roughness: 0.4,
+  metalness: 0.2,
+  side: THREE.DoubleSide,
+});
+const ringLight = new THREE.PointLight(0x8dff00, 0, 2.6, 1.6);
+ringLight.position.set(0, 0.06, 0);
+scene.add(ringLight);
+
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Rune band: seeded angular glyphs (same token = same runes) with the token number cut in 3 times.
+function drawRunes(id) {
+  const W = runeCanvas.width;
+  const H = runeCanvas.height;
+  rctx.fillStyle = "#040604";
+  rctx.fillRect(0, 0, W, H);
+  const rnd = mulberry32(7919 * (id || 1));
+  rctx.strokeStyle = "#8DFF00";
+  rctx.fillStyle = "#8DFF00";
+  rctx.lineCap = "square";
+  rctx.lineWidth = 5;
+  const label = `GIMBOZ #${id}`;
+  rctx.font = "700 46px Nohemi, system-ui, sans-serif";
+  const lw = rctx.measureText(label).width;
+  const third = W / 3;
+  for (let k = 0; k < 3; k++) {
+    const x0 = k * third;
+    rctx.fillText(label, x0 + 30, H / 2 + 17);
+    let x = x0 + 30 + lw + 40;
+    while (x < x0 + third - 52) {
+      const gw = 26 + rnd() * 14;
+      const top = 22;
+      const bot = H - 22;
+      rctx.beginPath();
+      rctx.moveTo(x, top + rnd() * 10);
+      rctx.lineTo(x, bot - rnd() * 10);
+      const strokes = 1 + Math.floor(rnd() * 3);
+      for (let i = 0; i < strokes; i++) {
+        const y0 = top + rnd() * (bot - top);
+        const y1 = top + rnd() * (bot - top);
+        rctx.moveTo(x, y0);
+        rctx.lineTo(x + gw, y1);
+      }
+      if (rnd() > 0.5) {
+        rctx.moveTo(x + gw, top + 6);
+        rctx.lineTo(x + gw, bot - 6);
+      }
+      rctx.stroke();
+      x += gw + 22 + rnd() * 10;
+    }
+  }
+  runeTex.needsUpdate = true;
+}
+drawRunes(1);
+if (document.fonts) document.fonts.load("700 46px Nohemi").then(() => drawRunes(current ? current.id : 1));
+
+gltfLoader.load(
+  "assets/summoning_ring_v3.glb",
+  (gltf) => {
+    const root = gltf.scene;
+    root.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = o.name.startsWith("Shard") ? false : true;
+        o.receiveShadow = true;
+        if (o.name === "RuneBand") o.material = runeMat;
+        else if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.9;
+        if (o.name.startsWith("Shard")) {
+          o.material = o.material.clone();
+          o.material.emissive = new THREE.Color(0x8dff00);
+          o.material.emissiveIntensity = 0.12;
+        }
+      }
+    });
+    runeRig = root.getObjectByName("RuneRig");
+    brassRig = root.getObjectByName("BrassRig");
+    if (brassRig) brassRig.scale.set(1, 0.75, 1); // lower claws: they frame the feet, never the body
+    for (let k = 0; k < 6; k++) {
+      const sh = root.getObjectByName("Shard_" + k);
+      if (!sh) continue;
+      shards.push({
+        obj: sh,
+        rest: sh.position.clone(),
+        restScale: sh.scale.x,
+        restRot: sh.rotation.clone(),
+        base: Math.atan2(-sh.position.z, sh.position.x),
+      });
+    }
+    root.position.y = 0.002;
+    // wider ring: claws and resting shards stand clear of the body's silhouette in the front view
+    root.scale.setScalar(1.28);
+    scene.add(root);
+    ringReady = true;
+  },
+  undefined,
+  (e) => console.error("Summoning ring load failed:", e)
+);
+
 const idleClipPromise = new Promise((resolve) => {
   gltfLoader.load(
     "assets/gimbo-idle.glb",
@@ -367,7 +493,7 @@ const scanUniforms = {
   uScanOrigin: { value: new THREE.Vector3(-0.6, -0.05, 0.35) },
   uScanRadius: { value: 10.0 },
   uScanTime: { value: 0.0 },
-  uLeadWidth: { value: 0.48 },
+  uLeadWidth: { value: 0.3 },
   uEdgeWidth: { value: 0.068 },
 };
 
@@ -495,6 +621,214 @@ function disposeScanCage() {
   scanState.cageGroup = null;
 }
 
+// ---------- Summoning timeline (one clock: rAF timestamp) ----------
+// charging : >= 1.2 s, charge = min(time, download %); old Gimbo sinks into the ring (0.6 s)
+// release  : 0.00-1.00 rune band rises feet -> crown (ease-in-out cubic), scan plane rides it
+//            1.00-2.10 band and shards settle back into the claws (spring, zeta 0.75)
+// fizzle   : metadata or GLB failure, runes fade out over 0.6 s
+const CHARGE_MIN_S = 1.2;
+const UNSUMMON_S = 0.6;
+const RISE_S = 1.0;
+const SETTLE_S = 1.1;
+const summon = {
+  phase: "idle",
+  t0: 0,
+  token: 0,
+  progress: 0,
+  charge: 0,
+  ready: false,
+  releaseT0: 0,
+  top: 0.9,
+  unsummonT0: -1,
+  oldTop: 0.9,
+  oldRoot: null,
+  fizzleT0: 0,
+  ringY: 0,
+  lift: 0,
+  spin: 0,
+  brassSpin: 0,
+  orbit: 0,
+};
+let clockNow = 0;
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+const easeInCubic = (x) => x * x * x;
+const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+function springStep(tau, f = 1.1, z = 0.75) {
+  if (tau <= 0) return 0;
+  const w = 2 * Math.PI * f;
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + ((z * w) / wd) * Math.sin(wd * tau));
+}
+
+function beginSummon(id) {
+  drawRunes(id);
+  const wasIdle = summon.phase === "idle" || summon.phase === "fizzle";
+  summon.phase = "charging";
+  summon.t0 = clockNow;
+  summon.ready = false;
+  summon.progress = 0;
+  if (wasIdle) summon.charge = 0;
+  resultEl.classList.remove("is-summoned");
+  resultEl.classList.add("is-summoning");
+  // the Gimbo on the plinth sinks into the ring
+  if (gimboRoot && gimboRoot.visible && !reducedMotion && summon.unsummonT0 < 0) {
+    const box = new THREE.Box3().setFromObject(gimboRoot);
+    summon.oldTop = box.max.y + 0.05;
+    summon.oldRoot = gimboRoot;
+    summon.unsummonT0 = clockNow;
+    startWireframeScan(1);
+    setScanPlane(summon.oldTop);
+  }
+}
+
+function modelReady(top) {
+  summon.top = top;
+  summon.ready = true;
+  if (reducedMotion) {
+    endScan();
+    summon.phase = "idle";
+    summon.unsummonT0 = -1;
+    finishReveal();
+  }
+}
+
+function startRelease() {
+  summon.phase = "release";
+  summon.releaseT0 = clockNow;
+  if (gimboRoot) {
+    gimboRoot.visible = true;
+    startWireframeScan(null);
+  }
+}
+
+function finishReveal() {
+  resultEl.classList.remove("is-summoning");
+  resultEl.classList.add("is-summoned");
+  if (current) setStatus(`Gimboz #${current.id} summoned`);
+}
+
+function fizzleSummon() {
+  if (summon.phase === "idle") return;
+  summon.phase = "fizzle";
+  summon.fizzleT0 = clockNow;
+  resultEl.classList.remove("is-summoning");
+  if (summon.oldRoot) {
+    summon.oldRoot.visible = true;
+    summon.oldRoot = null;
+  }
+  // a model that finished loading but was still waiting for its release must not be stranded hidden
+  if (gimboRoot && !gimboRoot.visible) gimboRoot.visible = true;
+  summon.unsummonT0 = -1;
+  summon.ready = false;
+  endScan();
+}
+
+function updateSummon(dt) {
+  const now = clockNow;
+  let glow = 0.25; // idle rune glow
+  let spinRate = 0.12; // rad/s idle drift (linear: rotation)
+  let ringTarget = 0;
+  let liftTarget = 0;
+
+  // old Gimbo sinking into the ring
+  if (summon.unsummonT0 >= 0) {
+    const u = clamp01((now - summon.unsummonT0) / UNSUMMON_S);
+    setScanPlane(summon.oldTop * (1 - easeInCubic(u)) - 0.04);
+    if (u >= 1) {
+      if (summon.oldRoot) summon.oldRoot.visible = false;
+      disposeScanCage();
+      summon.unsummonT0 = -1;
+    }
+  }
+
+  if (summon.phase === "charging") {
+    const tc = now - summon.t0;
+    const target = Math.min(clamp01(tc / CHARGE_MIN_S), summon.ready ? 1 : Math.max(0.15, summon.progress));
+    summon.charge += (target - summon.charge) * Math.min(1, dt * 6);
+    glow = 0.35 + 1.1 * summon.charge;
+    spinRate = 0.5 + 3.2 * summon.charge;
+    liftTarget = summon.charge;
+    ringTarget = 0.03 * summon.charge;
+    if (summon.ready && tc >= CHARGE_MIN_S && summon.unsummonT0 < 0) startRelease();
+  }
+
+  if (summon.phase === "release") {
+    const r = now - summon.releaseT0;
+    if (r < RISE_S) {
+      const k = easeInOutCubic(clamp01(r / RISE_S));
+      summon.ringY = 0.03 + (summon.top - 0.03) * k;
+      setScanPlane(summon.ringY);
+      glow = 1.6;
+      spinRate = 3.6;
+      liftTarget = 1;
+    } else {
+      if (scanUniforms.uScanActive.value > 0.5) {
+        endScan();
+        finishReveal();
+      }
+      const u = r - RISE_S;
+      const k = springStep(u, 1.05, 0.75);
+      summon.ringY = summon.top * (1 - k);
+      glow = 0.25 + 1.35 * (1 - clamp01(u / SETTLE_S));
+      spinRate = 0.12 + 3.4 * (1 - clamp01(u / 0.8));
+      liftTarget = 1 - clamp01(u / 0.9);
+      if (u >= SETTLE_S) {
+        summon.phase = "idle";
+        summon.ringY = 0;
+      }
+    }
+    ringTarget = summon.ringY;
+  }
+
+  if (summon.phase === "fizzle") {
+    const u = clamp01((now - summon.fizzleT0) / 0.6);
+    summon.charge *= 1 - u;
+    glow = 0.25 + summon.charge;
+    if (u >= 1) summon.phase = "idle";
+  }
+
+  if (summon.phase === "charging" || summon.phase === "fizzle" || summon.phase === "idle") {
+    summon.ringY += (ringTarget - summon.ringY) * Math.min(1, dt * 8);
+  }
+  summon.lift += (liftTarget - summon.lift) * Math.min(1, dt * (summon.phase === "release" ? 10 : 4));
+  summon.spin += spinRate * dt;
+  summon.orbit += (0.4 + spinRate * 0.35) * dt;
+
+  if (reducedMotion) {
+    summon.ringY = 0;
+    summon.lift = 0;
+    glow = summon.phase === "charging" ? 0.8 : 0.25;
+  }
+
+  runeMat.emissiveIntensity = glow;
+  ringLight.intensity = Math.max(0, glow - 0.25) * 2.4;
+  ringLight.position.y = summon.ringY + 0.05;
+  if (runeRig) {
+    runeRig.position.y = summon.ringY;
+    runeRig.rotation.y = summon.spin;
+  }
+  if (brassRig) {
+    brassRig.position.y = summon.ringY * 0.18;
+    brassRig.rotation.y = 0; // claws stay parked either side of the front view
+  }
+  const L = easeInOutCubic(clamp01(summon.lift));
+  shards.forEach((s, k) => {
+    const a = s.base + summon.orbit;
+    const oy = 0.3 + 0.12 * L + summon.ringY * 0.55 + Math.sin(now * 2.1 + k * 1.7) * 0.025 * L;
+    const ox = Math.cos(a) * 0.9;
+    const oz = -Math.sin(a) * 0.9;
+    s.obj.position.set(
+      s.rest.x + (ox - s.rest.x) * L,
+      s.rest.y + (oy - s.rest.y) * L,
+      s.rest.z + (oz - s.rest.z) * L
+    );
+    s.obj.rotation.set(s.restRot.x, s.restRot.y + summon.orbit * 2.0 * L, s.restRot.z);
+    s.obj.scale.setScalar(s.restScale * (1 - 0.3 * L));
+    s.obj.material.emissiveIntensity = 0.1 + 0.55 * L;
+  });
+}
+
 // ---------- Current Gimbo Model Rig ----------
 let gimboRoot = null;
 let gimboMixer = null;
@@ -504,6 +838,7 @@ let activeLoadToken = 0;
 
 function clearCurrentGimbo() {
   disposeScanCage();
+  scanUniforms.uScanActive.value = 0.0;
   if (gimboMixer) {
     gimboMixer.stopAllAction();
     gimboMixer = null;
@@ -529,25 +864,20 @@ function clearCurrentGimbo() {
   }
 }
 
+// The scan front is a sphere of radius (PLANE_R + h) centred PLANE_R below the plinth, so across a
+// Gimbo-sized body it is a near-flat horizontal plane at height h (sag < 2 cm): it rides the ring.
+const PLANE_R = 6.0;
+function setScanPlane(h) {
+  scanUniforms.uScanRadius.value = PLANE_R + h;
+}
+
 function startWireframeScan(freezeFraction = null) {
   if (!gimboRoot) return;
   disposeScanCage();
 
-  // Compute exact world bounding box so scan always starts low-left and sweeps fully past top-right
   const box = new THREE.Box3().setFromObject(gimboRoot);
-  const size = box.getSize(new THREE.Vector3());
-  const origin = new THREE.Vector3(
-    box.min.x - 0.14,
-    box.min.y - 0.06,
-    box.max.z + 0.12
-  );
-  const farCorner = new THREE.Vector3(
-    box.max.x + 0.14,
-    box.max.y + 0.14,
-    box.min.z - 0.14
-  );
-  scanUniforms.uScanOrigin.value.copy(origin);
-  scanState.maxRadius = origin.distanceTo(farCorner) + 0.18;
+  scanUniforms.uScanOrigin.value.set(0, -PLANE_R, 0);
+  scanState.maxRadius = PLANE_R + box.max.y + 0.1;
 
   // Build skeleton-bound wireframe cage so it tracks the idle animation cleanly!
   const cageGroup = new THREE.Group();
@@ -575,16 +905,21 @@ function startWireframeScan(freezeFraction = null) {
   scanState.cageGroup = cageGroup;
   scanUniforms.uScanActive.value = 1.0;
 
+  scanState.running = false;
   if (freezeFraction !== null) {
-    scanState.running = false;
     scanState.progress = freezeFraction;
-    scanUniforms.uScanRadius.value = freezeFraction * scanState.maxRadius;
+    setScanPlane(freezeFraction * (box.max.y + 0.1));
   } else {
-    scanState.running = true;
-    scanState.elapsed = 0;
     scanState.progress = 0;
-    scanUniforms.uScanRadius.value = 0.0;
+    setScanPlane(-0.05);
   }
+}
+
+function endScan() {
+  scanUniforms.uScanActive.value = 0.0;
+  scanState.running = false;
+  scanState.progress = 1;
+  disposeScanCage();
 }
 
 function applyPoseMode() {
@@ -612,11 +947,19 @@ function applyPoseMode() {
   }
 }
 
-function resetCameraFrame(instant = false) {
+// Framing scales with the model: the stock body tops out near 0.93 m, bespoke 1/1s run taller.
+let modelFit = 1;
+function camDist() {
   const aspect = stageCanvas.clientWidth / Math.max(1, stageCanvas.clientHeight);
-  const dist = aspect < 0.9 ? 2.32 : 2.08;
-  camera.position.set(0.36, 0.64, dist);
-  controls.target.set(0, 0.44, 0);
+  return (aspect < 0.9 ? 2.32 : 2.08) * modelFit;
+}
+function camRestY() {
+  return 0.44 * modelFit;
+}
+function resetCameraFrame(instant = false) {
+  const dist = camDist();
+  camera.position.set(0.36 * modelFit, 0.64 * modelFit, dist);
+  controls.target.set(0, camRestY(), 0);
   swayPhase = 0;
   if (instant) controls.update();
 }
@@ -637,6 +980,8 @@ async function loadGimboGLB(url) {
             const pct = Math.min(96, Math.round((xhr.loaded / xhr.total) * 100));
             pbarFill.style.width = pct + "%";
             $("glbSize").textContent = `GLB ${pct}%`;
+            summon.progress = xhr.loaded / xhr.total;
+            if (current) setStatus(`Summoning Gimboz #${current.id}  ${String(pct).padStart(2, " ")}%`);
           }
         },
         reject
@@ -644,7 +989,13 @@ async function loadGimboGLB(url) {
     });
     if (myToken !== activeLoadToken) return;
 
+    // let the previous Gimbo finish sinking into the ring before it is removed
+    while (summon.unsummonT0 >= 0) {
+      await new Promise((r) => setTimeout(r, 30));
+      if (myToken !== activeLoadToken) return;
+    }
     clearCurrentGimbo();
+    summon.oldRoot = null;
     gimboRoot = gltf.scene;
 
     // Prepare materials for real shadows + world-space wireframe scan reveal
@@ -674,6 +1025,7 @@ async function loadGimboGLB(url) {
     gimboRoot.position.z -= center.z;
     gimboRoot.position.y -= box.min.y;
 
+    gimboRoot.visible = reducedMotion;
     scene.add(gimboRoot);
     contactShadowMesh.visible = true;
     // Always snap cleanly to the heroic front 3/4 view whenever a Gimbo enters the plinth
@@ -699,8 +1051,13 @@ async function loadGimboGLB(url) {
       if (myToken === activeLoadToken) pbarFill.style.width = "0";
     }, 350);
 
-    // Kick off world-space wireframe scan reveal (or composed 62% still on reduced-motion)
-    startWireframeScan(reducedMotion ? 0.62 : null);
+    // Hand the model to the summoning timeline; it appears when the ring releases
+    gimboRoot.updateMatrixWorld(true);
+    const topBox = new THREE.Box3().setFromObject(gimboRoot);
+    modelFit = Math.max(1, Math.min(1.45, topBox.max.y / 0.93));
+    controls.maxDistance = 4.2 * modelFit;
+    resetCameraFrame(true);
+    modelReady(topBox.max.y + 0.08);
 
     if (boneCount > 0 && !$("glbSize").textContent.includes("MB")) {
       $("glbSize").textContent = `${boneCount} BONES RIGGED`;
@@ -708,6 +1065,7 @@ async function loadGimboGLB(url) {
   } catch (err) {
     if (myToken !== activeLoadToken) return;
     pbarFill.style.width = "0";
+    fizzleSummon();
     $("glbSize").textContent = "PREVIEW ERROR";
     setStatus("3D preview failed to load. Direct downloads still work.", true);
     console.error(err);
@@ -725,7 +1083,9 @@ async function pull(id) {
   abort = new AbortController();
   const urls = urlsFor(id);
   $("pullBtn").disabled = true;
-  setStatus(`Pulling tokenURI(${id})...`);
+  setStatus(`Summoning Gimboz #${id}`);
+  activeLoadToken++; // any in-flight GLB for an older pull is now stale
+  beginSummon(id);
 
   try {
     const res = await fetch(urls.json, { signal: abort.signal });
@@ -746,7 +1106,6 @@ async function pull(id) {
     renderInspector(current);
     history.replaceState(null, "", `?id=${id}`);
     pushRecent(id);
-    setStatus(`Gimboz #${id} loaded on plinth`);
 
     // Load live 3D GLB onto sanctuary plinth
     loadGimboGLB(current.urls.glb);
@@ -763,6 +1122,7 @@ async function pull(id) {
       .catch(() => {});
   } catch (e) {
     if (e.name === "AbortError") return;
+    fizzleSummon();
     setStatus(e.message || "Could not load token.", true);
   } finally {
     $("pullBtn").disabled = false;
@@ -907,7 +1267,11 @@ $("poseToggle").addEventListener("click", () => {
 });
 
 $("rescanBtn").addEventListener("click", () => {
-  startWireframeScan(null);
+  if (!gimboRoot || summon.phase !== "idle" || reducedMotion) return;
+  const box = new THREE.Box3().setFromObject(gimboRoot);
+  summon.top = box.max.y + 0.08;
+  summon.charge = 1;
+  startRelease();
 });
 
 $("lightToggle").addEventListener("click", () => {
@@ -940,32 +1304,21 @@ resizeStage();
 resetCameraFrame(true);
 applyLightingMode();
 
-const clock = new THREE.Clock();
-function animate() {
+let lastFrameNow = null;
+function animate(ts) {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
+  const now = ts / 1000;
+  const dt = lastFrameNow === null ? 1 / 60 : Math.min(Math.max(now - lastFrameNow, 0), 0.05);
+  lastFrameNow = now;
+  clockNow = now;
+  const t = now;
 
   if (gimboMixer && poseMode === "idle") {
     gimboMixer.update(dt);
   }
 
-  // Advance world-space wireframe scan reveal
   scanUniforms.uScanTime.value = t;
-  if (scanState.running) {
-    scanState.elapsed += dt;
-    const rawT = Math.min(scanState.elapsed / scanState.duration, 1.0);
-    // Smooth ease-in-out curve for architectural reveal
-    const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
-    scanState.progress = eased;
-    scanUniforms.uScanRadius.value = eased * (scanState.maxRadius + scanUniforms.uLeadWidth.value);
-
-    if (rawT >= 1.0) {
-      scanState.running = false;
-      scanUniforms.uScanActive.value = 0.0;
-      disposeScanCage();
-    }
-  }
+  updateSummon(dt);
 
   // Gentle brazier flame flicker in sanctuary mode
   if (lightingMode === "sanctuary") {
@@ -986,21 +1339,27 @@ function animate() {
     pa.needsUpdate = true;
   }
 
-  // Gentle front-facing showcase sway after scan completes (never spins awkwardly behind the hood)
-  if (showcaseSwayEnabled && !userInteracting && !scanState.running && gimboRoot) {
+  // Camera: the look target follows the rising ring a little, then settles back
+  if (!userInteracting) {
+    const ty = summon.phase === "release" ? 0.3 + summon.ringY * 0.35 : summon.phase === "charging" ? 0.34 * modelFit : camRestY();
+    controls.target.y += (ty - controls.target.y) * Math.min(1, dt * 2.2);
+  }
+
+  // Gentle front-facing showcase sway once the Gimbo is summoned (never swings behind the hood)
+  if (showcaseSwayEnabled && !userInteracting && summon.phase === "idle" && gimboRoot) {
     swayPhase += dt * 0.48;
     const aspect = stageCanvas.clientWidth / Math.max(1, stageCanvas.clientHeight);
-    const radius = aspect < 0.9 ? 2.32 : 2.08;
+    const radius = camDist();
     const angle = 0.18 + Math.sin(swayPhase) * 0.42; // smooth +-24 deg front 3/4 sweep
     camera.position.x = Math.sin(angle) * radius;
     camera.position.z = Math.cos(angle) * radius;
-    camera.position.y = 0.64 + Math.cos(swayPhase * 0.5) * 0.04;
+    camera.position.y = 0.64 * modelFit + Math.cos(swayPhase * 0.5) * 0.04;
   }
 
   controls.update();
   renderer.render(scene, camera);
 }
-animate();
+requestAnimationFrame(animate);
 
 // Test & verification hook
 window.__GIMBOZ_VAULT__ = {
@@ -1010,11 +1369,15 @@ window.__GIMBOZ_VAULT__ = {
     currentId: current ? current.id : null,
     poseMode,
     lightingMode,
-    scanRunning: scanState.running,
+    scanRunning: scanUniforms.uScanActive.value > 0.5,
     scanProgress: scanState.progress,
+    summonPhase: summon.phase,
+    ringReady,
+    modelVisible: !!(gimboRoot && gimboRoot.visible),
     cageActive: !!scanState.cageGroup,
   }),
   freezeScanAt: (frac) => startWireframeScan(frac),
+  summon,
 };
 
 // ---------- Boot (auto-load ?id= or #1 so stage is IMMEDIATELY alive!) ----------
